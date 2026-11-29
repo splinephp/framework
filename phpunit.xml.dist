@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="https://schema.phpunit.de/11.5/phpunit.xsd"
+         stopOnFailure="true"
+         bootstrap="bootstrap.php"
+         colors="true"
+         stderr="true"
+         displayDetailsOnPhpunitDeprecations="true"
+         displayDetailsOnTestsThatTriggerWarnings="true"
+         displayDetailsOnSkippedTests="true"
+         cacheDirectory=".phpunit.cache"
+>
+
+  <testsuites>
+    <testsuite name="Classes">
+      <directory>./tests</directory>
+      <exclude>./tests/Unit/Database</exclude>
+    </testsuite>
+    <!-- Platform-sensitive Doctrine tests: SQLite in memory by default, and
+         the suite CI reruns against MySQL/PostgreSQL/SQL Server via DB_DRIVER
+         (see tests/fixtures/config/test/doctrine.php and docker-compose.yml). -->
+    <testsuite name="Database">
+      <directory>./tests/Unit/Database</directory>
+    </testsuite>
+  </testsuites>
+  <php>
+    <ini name="memory_limit" value="2048M"/>
+    <ini name="opcache.enable" value="0"/>
+    <server name="APP_ENV" value="test" force="true"/>
+  </php>
+  <source>
+    <include>
+      <directory>./src</directory>
+    </include>
+  </source>
+</phpunit>

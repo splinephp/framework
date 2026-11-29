@@ -1,0 +1,39 @@
+# Dependencies
+/vendor/
+/composer.lock
+
+# Environment
+.env
+.env.*
+
+# Runtime and test output
+/var/
+/tests/var/
+/tests/coverage/
+/coverage-report*/
+clover.xml
+*.sqlite
+*.sqlite3
+*.db
+
+# Test scratch output (the directory is tracked, its contents are not)
+/tests/Unit/Data/tmp/*
+!/tests/Unit/Data/tmp/.gitkeep
+
+# Tool caches
+/.phpunit.cache*
+/.php-cs-fixer.cache
+
+# Local PHPUnit configuration (phpunit.xml.dist is tracked)
+/phpunit*.xml
+
+# Local shell scripts and tooling
+*.sh
+/.bash-cli/
+
+# IDEs and OS files
+.idea/
+*.iml
+.vscode/
+/.run/
+.DS_Store
