@@ -142,14 +142,12 @@ final class Segment
         }
 
         // if we have not been able to return anything so far,
-        // we just need to differntiate between two different error messages
+        // we just need to differentiate between two different error messages
 
         // this one is in case the original array contained the key,
-        // but was not a Closure while the segment had arguments
-        if (
-            array_key_exists($this->method, $array)
-            && [] !== $args
-        ) {
+        // but was not a Closure while the segment had arguments (without
+        // arguments the value was returned above)
+        if (array_key_exists($this->method, $array)) {
             throw new \InvalidArgumentException('Cannot access array element "'.$this->method.'" with arguments');
         }
 
