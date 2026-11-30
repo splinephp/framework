@@ -79,7 +79,7 @@ trait DatabaseTestingCapabilities
     protected array $cleanupTables = [];
 
     // Database state
-    /** @var array<string, mixed> */
+    /** @var array<string, list<array<string, mixed>>>|null table => its rows */
     protected ?array $databaseSnapshot = null;
     protected bool $autoSnapshot = false;
 
@@ -121,11 +121,15 @@ trait DatabaseTestingCapabilities
     #[After]
     protected function tearDownDatabase(): void
     {
-        if ($this->autoSnapshot) {
-            $this->restoreDatabaseSnapshot();
+        // The tables the test loaded are emptied even when the restore fails,
+        // so one failure cannot leave rows behind for the next test.
+        try {
+            if ($this->autoSnapshot) {
+                $this->restoreDatabaseSnapshot();
+            }
+        } finally {
+            $this->truncateTables();
         }
-
-        $this->truncateTables();
     }
 
     /**
@@ -529,15 +533,107 @@ trait DatabaseTestingCapabilities
         }
 
         $platform = $this->connection()->getDatabasePlatform();
+        $snapshot = $this->databaseSnapshot;
 
-        $this->withForeignKeysDisabled(function () use ($platform): void {
-            foreach ($this->databaseSnapshot ?? [] as $table => $data) {
+        // Emptying a table another table references is the hard part, and the
+        // engines disagree on it — the same split truncateTables() makes.
+        if ($platform instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform) {
+            // TRUNCATE refuses a referenced table on its own; every snapshot
+            // table in one statement, with CASCADE, is the PostgreSQL way.
+            // Sequences are left as they are: the restored rows keep their
+            // ids, and a restarted sequence would hand those ids out again.
+            $this->connection()->executeStatement('TRUNCATE '.implode(', ', array_map(
+                $platform->quoteSingleIdentifier(...),
+                array_keys($snapshot),
+            )).' CASCADE');
+
+            $this->withForeignKeysDisabled(fn () => $this->insertSnapshotRows($snapshot));
+
+            return;
+        }
+
+        if ($platform instanceof \Doctrine\DBAL\Platforms\SQLServerPlatform) {
+            $this->restoreSqlServerSnapshot($snapshot, $platform);
+
+            return;
+        }
+
+        $this->withForeignKeysDisabled(function () use ($platform, $snapshot): void {
+            foreach (array_keys($snapshot) as $table) {
                 $this->connection()->executeStatement($platform->getTruncateTableSQL($table));
-                foreach ($data as $row) {
-                    $this->connection()->insert($table, $row);
+            }
+
+            $this->insertSnapshotRows($snapshot);
+        });
+    }
+
+    /**
+     * @param array<string, list<array<string, mixed>>> $snapshot
+     *
+     * @throws DbalException
+     */
+    private function insertSnapshotRows(array $snapshot): void
+    {
+        foreach ($snapshot as $table => $rows) {
+            foreach ($rows as $row) {
+                $this->connection()->insert($table, $row);
+            }
+        }
+    }
+
+    /**
+     * SQL Server has neither a session switch for foreign keys nor a TRUNCATE
+     * that a referenced table accepts. Each table's constraints are disabled
+     * for the restore and re-checked after it; rows are put back with their
+     * original ids, which an identity column only accepts with IDENTITY_INSERT
+     * on — one table at a time.
+     *
+     * @param array<string, list<array<string, mixed>>> $snapshot
+     *
+     * @throws DbalException
+     */
+    private function restoreSqlServerSnapshot(array $snapshot, \Doctrine\DBAL\Platforms\SQLServerPlatform $platform): void
+    {
+        $quoted = array_map($platform->quoteSingleIdentifier(...), array_combine(array_keys($snapshot), array_keys($snapshot)));
+
+        foreach ($quoted as $table) {
+            $this->connection()->executeStatement('ALTER TABLE '.$table.' NOCHECK CONSTRAINT ALL');
+        }
+
+        try {
+            foreach ($quoted as $table) {
+                $this->connection()->executeStatement('DELETE FROM '.$table);
+            }
+
+            foreach ($snapshot as $name => $rows) {
+                if ([] === $rows) {
+                    continue;
+                }
+
+                $identity = 1 === (int) $this->connection()->fetchOne(
+                    "SELECT OBJECTPROPERTY(OBJECT_ID(?), 'TableHasIdentity')",
+                    [$name],
+                );
+
+                if ($identity) {
+                    $this->connection()->executeStatement('SET IDENTITY_INSERT '.$quoted[$name].' ON');
+                }
+
+                try {
+                    foreach ($rows as $row) {
+                        $this->connection()->insert($name, $row);
+                    }
+                } finally {
+                    if ($identity) {
+                        $this->connection()->executeStatement('SET IDENTITY_INSERT '.$quoted[$name].' OFF');
+                    }
                 }
             }
-        });
+        } finally {
+            foreach ($quoted as $table) {
+                $this->connection()->executeStatement('ALTER TABLE '.$table.' WITH CHECK CHECK CONSTRAINT ALL');
+            }
+        }
     }
 
     /**
