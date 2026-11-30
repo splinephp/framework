@@ -55,6 +55,15 @@ return [
             // reflection internals (DummyParameter) — same trade-off phpstan-doctrine
             // itself makes for the equivalent magic-method reflection extension.
             ['identifier' => 'phpstanApi.constructor', 'path' => __DIR__.'/src/PHPStan/*', 'reportUnmatched' => false],
+            // PHPStan treats unserialize() as never throwing. It does throw:
+            // it runs the class's __unserialize()/__wakeup() and any error
+            // handler in place, and those throws are exactly what these files
+            // catch — TokenUnserializer's handler turns a malformed payload
+            // into an ErrorException, and the forged-payload tests expect a
+            // token's __unserialize() to reject what they feed it.
+            ['identifier' => 'catch.neverThrown', 'path' => __DIR__.'/src/Security/TokenUnserializer.php', 'reportUnmatched' => false],
+            ['identifier' => 'catch.neverThrown', 'path' => __DIR__.'/tests/Unit/Security/Token/*', 'reportUnmatched' => false],
+            ['identifier' => 'deadCode.unreachable', 'path' => __DIR__.'/tests/Unit/Security/Token/UnserializeTrampolineTest.php', 'reportUnmatched' => false],
             // phpstan-phpunit flags an assertInstanceOf() whose subject is already
             // of that type as redundant. In the suite these are deliberate: they
             // document the contract a factory or resolver is expected to honour,
