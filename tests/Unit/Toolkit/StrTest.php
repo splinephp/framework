@@ -1041,6 +1041,23 @@ EOT;
         $this->assertSame('0.00000001', Str::float('1e-8'));
     }
 
+    public function testFloatIgnoresTheLocale(): void
+    {
+        $locale = setlocale(LC_ALL, '0');
+
+        if (false === setlocale(LC_NUMERIC, 'de_DE.UTF-8', 'de_DE', 'nl_NL.UTF-8', 'nl_NL')) {
+            $this->markTestSkipped('No locale with a decimal comma is installed');
+        }
+
+        try {
+            $this->assertSame('0.00000001', Str::float('1e-8'));
+            $this->assertSame('1.25', Str::float(1.25));
+            $this->assertSame('1.25', Str::float('1,25'));
+        } finally {
+            setlocale(LC_ALL, (string) $locale);
+        }
+    }
+
     public function testPool(): void
     {
         $this->assertSame(implode('', range('a', 'z')), Str::pool('alphaLower', false));

@@ -540,9 +540,10 @@ class Str
         // turn the value into a string with a decimal point
         $value = str_replace(',', '.', (string) $value);
 
-        // Convert exponential to decimal, 1e-8 as 0.00000001
+        // Convert exponential to decimal, 1e-8 as 0.00000001. `%F`, not `%f`:
+        // `%f` follows the locale, and a comma would hide the decimals below.
         if (str_contains(strtolower($value), 'e')) {
-            $value = rtrim(sprintf('%.16f', (float) $value), '0');
+            $value = rtrim(sprintf('%.16F', (float) $value), '0');
         }
 
         $decimal = strrchr($value, '.');
