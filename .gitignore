@@ -37,3 +37,4 @@ clover.xml
 .vscode/
 /.run/
 .DS_Store
+*.rdb
