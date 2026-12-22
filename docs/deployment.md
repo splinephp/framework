@@ -13,6 +13,7 @@ Before going live, confirm each of these.
 - [ ] `php bin/console security:validate` passes — config validation is skipped at runtime in `prod`, so this is the last gate that catches a bad firewall or access-control rule (see [Security](security/firewalls.md#validating-configuration)). The framework ships the command as `SecurityValidateCommand`; register it in your console runner
 - [ ] `storage/logs/` is writable by the web server user
 - [ ] `var/` is writable by both the web server user and the CLI user
+- [ ] `storage/` survives a deploy (a shared or mounted directory, not part of the release); `var/` can be rebuilt
 - [ ] Any secrets (JWT keys, OAuth secrets, DB passwords) are in the server environment, not in `.env` files
 
 ## Web server configuration
@@ -63,6 +64,15 @@ example.com {
     rewrite @notFound /index.php
 }
 ```
+
+## `storage/` and `var/`
+
+Two top-level directories hold everything the application writes, split by whether it can be thrown away:
+
+- **`storage/`** — data that must persist: logs (`storage/logs/`) and uploaded files. Keep it outside the release, on a shared or mounted directory that every deploy points at, and back it up.
+- **`var/`** — generated files the app rebuilds on demand: caches, Doctrine proxies, sessions, brute-force state, locks. A fresh deploy can start with an empty `var/`; the only cost is a cold cache (and, with file sessions, logged-out users — see [Session storage](#session-storage)).
+
+If you are unsure where something goes, ask whether losing it on the next deploy would be a bug. If yes, it belongs in `storage/`.
 
 ## File permissions
 

@@ -59,7 +59,7 @@ use Spline\Framework\Security\BruteForce\FileBruteForceProtection;
 new FormLoginAuthenticator(
     // ...
     bruteForce: new FileBruteForceProtection(
-        storageDir:      dirname(__DIR__) . '/storage/brute-force', // config/ sits one level below the project root
+        storageDir:      dirname(__DIR__) . '/var/brute-force', // config/ sits one level below the project root
         maxAttempts:     5,
         lockoutDuration: 900,   // 15 minutes
         windowDuration:  300,   // 5-minute sliding window
