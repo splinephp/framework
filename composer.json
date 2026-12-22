@@ -71,11 +71,13 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^10.5 || ^11",
         "psr/http-client": "^1.0",
+        "spline/json-api": "dev-main",
         "spomky-labs/otphp": "^11.4.4",
         "symfony/dependency-injection": "^8.0"
     },
     "suggest": {
         "spline/image": "For image processing: dimensions, EXIF, GD and ImageMagick resizing and cropping, storage disks and on-demand variants",
+        "spline/json-api": "For JSON:API endpoints over Doctrine entities; JsonApiRouteLoader generates their routes",
         "spline/maker": "Code generators for development: make:entity and Doctrine entity and repository scaffolding (install with --dev)",
         "symfony/dependency-injection": "To declare services with the Symfony container and treat modules as bundles (Kernel::configureContainer())",
         "spomky-labs/otphp": "For two-factor authentication (TOTP) with TotpService (^11.4.4)",

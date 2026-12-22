@@ -9,6 +9,15 @@ behaviour may change in any minor release.
 
 ## [Unreleased]
 
+### Added
+
+- **`JsonApiRouteLoader`** generates the CRUD and relationship routes of the
+  resources in a `spline/json-api` configuration file (route type `json_api`).
+  Declared roles are enforced by the kernel, and writes without declared roles
+  require a signed-in user.
+- **`ExceptionHandler` renders the exceptions of `spline/json-api`** with their
+  own status, code and `source`. They used to come out as a bare 400.
+
 ### Changed
 
 - **BREAKING: `Func::compose()` applies right to left**, as composition does
@@ -18,6 +27,8 @@ behaviour may change in any minor release.
   `compose()` now returns a `\Closure`.
 
 ### Fixed
+
+- **JSON:API error documents name version 1.1**, which is what they follow.
 
 - **`Func::compose()` and `Func::pipe()` without functions** no longer fail by
   calling `null`. An empty composition returns its argument, and `pipe($x)`

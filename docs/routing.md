@@ -212,7 +212,7 @@ when the object is never used.
 
 Your application builds a `DelegatingLoader` over a `LoaderResolver` and hands it to the `App`; the resolver picks the loader whose `supports()` accepts the type string. Symfony's `PhpFileLoader` reads `config/routes.php` and its `AttributeDirectoryLoader` scans directories with Spline's `AttributeClassLoader`, so you never register controllers — dropping a class into `src/Controller/` with a `#[Route]` attribute is enough.
 
-> **Application code.** `AppFactory` is not part of the framework. Your application provides it — typically `src/AppFactory.php` with `create(string $baseDir): AppInterface`, which builds the route loader, loads the config files and boots `App`. The framework's test application keeps a working one in `tests/App/AppFactory.php` to start from (see [Getting started](getting-started.md)). Only the loaders that factory puts in the resolver are available — the framework's test app registers `PhpFileLoader`, `AttributeDirectoryLoader` and `ArrayRouteLoader`; add `RedirectRouteLoader` and `FlatFileRouteLoader` there the same way when you use them.
+> **Application code.** `AppFactory` is not part of the framework. Your application provides it — typically `src/AppFactory.php` with `create(string $baseDir): AppInterface`, which builds the route loader, loads the config files and boots `App`. The framework's test application keeps a working one in `tests/App/AppFactory.php` to start from (see [Getting started](getting-started.md)). Only the loaders that factory puts in the resolver are available — the framework's test app registers `PhpFileLoader`, `AttributeDirectoryLoader` and `ArrayRouteLoader`; add `RedirectRouteLoader`, `FlatFileRouteLoader` and `JsonApiRouteLoader` there the same way when you use them.
 
 Spline ships these route loaders:
 
@@ -221,6 +221,7 @@ Spline ships these route loaders:
 | `AttributeClassLoader` | `attribute` (through Symfony's `AttributeDirectoryLoader`) | `#[Route]` attributes on controller classes — see [Attribute routes](#attribute-routes) |
 | `ArrayRouteLoader` | `array` | Explicit PHP array route definitions — see [Array routes](#array-routes) |
 | `FlatFileRouteLoader` | `flat_file` | Filesystem-based routing — see [Flat-file routes](#flat-file-routes) |
+| `JsonApiRouteLoader` | `json_api` | CRUD and relationship routes for JSON:API resources — see [JSON:API routes](#jsonapi-routes) |
 | `RedirectRouteLoader` | `redirect` | Redirects declared through `RedirectConfigurator` — see [Redirects](#redirects) |
 
 One subsection per loader follows, in the order of the table.
@@ -283,6 +284,58 @@ sort order and is stripped from the slug.
 **Slug collisions.** Because the prefix is stripped, `1_about` and `2_about`
 both become `/about` and the same route name. The later folder wins without
 warning. Keep the part after the prefix unique.
+
+### JSON:API routes
+
+`JsonApiRouteLoader` generates the routes for the resources in your JSON:API configuration. It needs [`spline/json-api`](https://github.com/splinephp/json-api), which documents the resources themselves:
+
+```php
+// config/json_api.php
+use Spline\JsonApi\JsonApiConfigurator;
+
+return function (JsonApiConfigurator $api): void {
+    $api->entities([Article::class]);
+};
+```
+
+```php
+// config/routes.php
+$routes->import('json_api.php', 'json_api');
+```
+
+`JsonApiRouteLoader` is shipped, not pre-registered. Add it to the `LoaderResolver` your application builds (see above), with the controller that answers the routes and, if you like, another prefix than `/api`:
+
+```php
+new JsonApiRouteLoader($locator, JsonApiController::class, prefix: '/api'),
+```
+
+| Route name | Path | Methods |
+|---|---|---|
+| `api_article_index` | `/api/article` | `GET` |
+| `api_article_show` | `/api/article/{id}` | `GET` |
+| `api_article_create` | `/api/article` | `POST` |
+| `api_article_update` | `/api/article/{id}` | `PATCH`, `PUT` |
+| `api_article_delete` | `/api/article/{id}` | `DELETE` |
+| `api_article_related_comments` | `/api/article/{id}/comments` | `GET` |
+
+Only the operations a resource enables get a route, and an entity mapped with `#[ORM\Entity(readOnly: true)]` never gets a write route. Every route calls the controller's `handle()` method, with `entityClass`, `operation` and, for the last kind, `relationship` in its defaults.
+
+**Roles.** Roles declared on a resource end up on its routes as `_is_granted_roles`, the same default `#[IsGranted]` produces, so the kernel enforces them before the controller runs:
+
+```php
+// One gate for every route; any one of the roles grants access.
+$api->roles(Article::class, ['ROLE_API_USER']);
+
+// Split by kind of operation.
+$api->roles(Article::class, [
+    'read'  => ['ROLE_USER'],   // index, show and related
+    'write' => ['ROLE_ADMIN'],  // create, update and delete
+]);
+```
+
+Without declared roles, reads are public and writes require a signed-in user. A side that is present but empty is open on purpose: `['read' => [], 'write' => []]` makes writes public too.
+
+A related route is guarded by the roles of the resource it starts from, not of the one it returns. If comments need a stricter role than articles, leave `comments` out of the article's relationships.
 
 ### Redirects
 
