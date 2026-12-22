@@ -9,6 +9,25 @@ behaviour may change in any minor release.
 
 ## [Unreleased]
 
+### Changed
+
+- **BREAKING: `Func::compose()` applies right to left**, as composition does
+  in mathematics: `compose($f, $g)($x)` is now `$f($g($x))`. It used to run
+  left to right, the same as `pipe()`. Reverse the arguments to keep the old
+  result, or use `Func::pipe()`, which still runs in reading order.
+  `compose()` now returns a `\Closure`.
+
+### Fixed
+
+- **`Func::compose()` and `Func::pipe()` without functions** no longer fail by
+  calling `null`. An empty composition returns its argument, and `pipe($x)`
+  returns `$x`.
+
+- **`Str::float()` with an exponent under a decimal-comma locale.** With a
+  locale such as `de_DE` or `nl_NL` active, `Str::float('1e-8')` returned
+  `'0'` instead of `'0.00000001'`, because the conversion used the
+  locale-aware `%f`. It now uses `%F`.
+
 ## [0.1.0] - 2026-11-30
 
 Initial public release. Requires PHP 8.4, Symfony 8 components and Doctrine
