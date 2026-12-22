@@ -1,4 +1,9 @@
-# Spline
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="images/spline-logo-white.svg">
+    <img src="images/spline-logo-black.svg" alt="Spline" width="400">
+  </picture>
+</p>
 
 Spline is a lean PHP framework for building modern web applications. It works well with [Inertia.js](https://inertiajs.com/) and Vue.js — controllers return JSON props to Inertia while the PHP template engine handles server-rendered views. Routes are declared with attributes, dependencies are wired in config files. No magic, no auto-wiring surprises — and when an application grows past hand-wiring, Symfony's DI container is one line away, behind the kernel rather than in front of it.
 

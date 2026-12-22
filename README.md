@@ -1,4 +1,9 @@
-# Spline
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/spline-logo-white.svg">
+    <img src="docs/images/spline-logo-black.svg" alt="Spline" width="400">
+  </picture>
+</p>
 
 [![CI](https://img.shields.io/github/actions/workflow/status/splinephp/framework/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/splinephp/framework/actions/workflows/ci.yml)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level%208-brightgreen.svg?style=flat-square)](https://phpstan.org/)
