@@ -128,16 +128,19 @@ class TxtTest extends TestCase
 
     public function testEncodeFloatWithLocaleSetting(): void
     {
-        $currentLocale = setlocale(LC_ALL, null) ?: null;
+        // '0' reads the locale; null would set it from the environment
+        $currentLocale = setlocale(LC_ALL, '0');
         setlocale(LC_ALL, 'de_DE');
 
-        $data = Txt::encode([
-            'number' => (float) 3.2,
-        ]);
+        try {
+            $data = Txt::encode([
+                'number' => (float) 3.2,
+            ]);
+        } finally {
+            setlocale(LC_ALL, (string) $currentLocale);
+        }
 
         $this->assertSame('Number: 3.2', $data);
-
-        setlocale(LC_ALL, $currentLocale);
     }
 
     public function testDecodeFile(): void
