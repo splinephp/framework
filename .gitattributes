@@ -12,6 +12,8 @@
 .phpunit.cache/ export-ignore
 phpstan.php export-ignore
 phpunit.xml.dist export-ignore
+phpunit.parallel.xml.dist export-ignore
+bootstrap.php export-ignore
 tests/ export-ignore
 
 # docs
