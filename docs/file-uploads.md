@@ -157,7 +157,7 @@ foreach ($files['gallery'] as $uploaded) {
     // Two files in one batch can share a client filename, and saveTo()
     // refuses to overwrite — mint a unique name per file.
     $ext = pathinfo($uploaded->getClientFilename(), PATHINFO_EXTENSION);
-    $handler->saveTo('/storage/gallery', Str::uuid() . '.' . $ext);
+    $handler->saveTo($this->baseDir . '/storage/gallery', Str::uuid() . '.' . $ext);
 }
 ```
 
