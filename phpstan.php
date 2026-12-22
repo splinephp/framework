@@ -64,6 +64,14 @@ return [
             ['identifier' => 'catch.neverThrown', 'path' => __DIR__.'/src/Security/TokenUnserializer.php', 'reportUnmatched' => false],
             ['identifier' => 'catch.neverThrown', 'path' => __DIR__.'/tests/Unit/Security/Token/*', 'reportUnmatched' => false],
             ['identifier' => 'deadCode.unreachable', 'path' => __DIR__.'/tests/Unit/Security/Token/UnserializeTrampolineTest.php', 'reportUnmatched' => false],
+            // PHPStan sees password_verify() as pure, so a call that drops the
+            // result looks useless. Here the time it takes is the point: the
+            // dummy verify makes a login for an unknown user cost as much as
+            // one for a known user, so timing does not reveal which accounts
+            // exist. Do not remove these calls.
+            ['message' => '#^Call to function password_verify\(\) on a separate line has no effect\.$#', 'path' => __DIR__.'/src/Security/Authenticator/BasicAuthenticator.php', 'reportUnmatched' => false],
+            ['message' => '#^Call to function password_verify\(\) on a separate line has no effect\.$#', 'path' => __DIR__.'/src/Security/Authenticator/FormLoginAuthenticator.php', 'reportUnmatched' => false],
+            ['message' => '#^Call to function password_verify\(\) on a separate line has no effect\.$#', 'path' => __DIR__.'/src/Security/User/UserPasswordHasher.php', 'reportUnmatched' => false],
             // phpstan-phpunit flags an assertInstanceOf() whose subject is already
             // of that type as redundant. In the suite these are deliberate: they
             // document the contract a factory or resolver is expected to honour,
