@@ -17,6 +17,15 @@ services:
       - ./:/app:cached
     command: sh -c "composer update --no-interaction && vendor/bin/phpunit"
 
+  php86:
+    build:
+      context: .
+      args:
+        PHP_VERSION: 8.6
+    volumes:
+      - ./:/app:cached
+    command: sh -c "composer update --no-interaction && vendor/bin/phpunit"
+
   # Databases for running the Database suite against a real engine.
   #
   #   docker compose up -d mysql postgres
