@@ -46,6 +46,7 @@ Registered by `registerDefaultExceptions()`. The three broad entries — `\Inval
 | Exception | Status | Title | Notes |
 |-----------|--------|-------|-------|
 | `\InvalidArgumentException` | 400 | Bad Request | Echoes `$e->getMessage()`. |
+| `JsonApiExceptionInterface` | its own | its own | The failures of [`spline/json-api`](https://github.com/splinephp/json-api), with their code and `source`. |
 | `\JsonException` | 422 | Invalid JSON payload | Thrown by the body decoder. |
 | `PayloadTooLargeException` | 413 | Payload Too Large | Raised by upload guards. |
 | `UntrustedHostException` | 400 | Bad Request | Detail is **always** the literal `The request host is not allowed.` — the rejected host is attacker input and goes to the log only. Loggable. |
@@ -164,7 +165,7 @@ $handler->registerFormatter('text/html', function (array $data): ResponseInterfa
 
 Four formatters are registered by default:
 
-- `application/vnd.api+json` — JSON:API envelope `{"jsonapi": {"version": "1.0"}, "errors": [...]}`. Used as the **fallback** when negotiation produces nothing, and when the negotiated MIME type has no formatter.
+- `application/vnd.api+json` — JSON:API envelope `{"jsonapi": {"version": "1.1"}, "errors": [...]}`. Used as the **fallback** when negotiation produces nothing, and when the negotiated MIME type has no formatter.
 - `application/json` — flat JSON of the data array.
 - `text/plain` — `"<title>: <detail>"`.
 - `text/html` — a self-contained error page: status, title and detail in one card, no assets, no links. It is what a browser's default `Accept` header negotiates to, so a hard page load that errors — an address-bar visit, an old bookmark — reads as a page rather than a JSON blob. Registering your own `text/html` formatter replaces it; see [HTML error pages](#html-error-pages).
@@ -316,7 +317,7 @@ A browser request to a route that throws `PaymentDeclinedException` now negotiat
 
 ```json
 {
-  "jsonapi": {"version": "1.0"},
+  "jsonapi": {"version": "1.1"},
   "errors": [
     {"status": "402", "title": "Payment Required", "detail": "Payment was declined."}
   ]

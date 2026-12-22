@@ -16,6 +16,7 @@ use Spline\Framework\Exception\UntrustedHostException;
 use Spline\Framework\Security\TwoFactor\TwoFactorException;
 use Spline\Http\ServerRequest;
 use Spline\Http\Uri;
+use Spline\JsonApi\Exception\ResourceTypeConflict;
 
 #[CoversClass(ExceptionHandler::class)]
 class ExceptionHandlerTest extends TestCase
@@ -158,7 +159,22 @@ class ExceptionHandlerTest extends TestCase
 
         $body = json_decode((string) $response->getBody(), true);
         $this->assertArrayHasKey('jsonapi', $body);
-        $this->assertSame('1.0', $body['jsonapi']['version']);
+        $this->assertSame('1.1', $body['jsonapi']['version']);
+    }
+
+    /** They extend \InvalidArgumentException, whose own entry answers 400. */
+    public function testAJsonApiExceptionKeepsItsStatusCodeAndSource(): void
+    {
+        $request = (new ServerRequest(method: 'POST', uri: '/'))->withHeader('Accept', 'application/vnd.api+json');
+
+        $response = $this->handler->handle(new ResourceTypeConflict('article', 'user', 'Expected article'), $request);
+
+        $this->assertSame(409, $response->getStatusCode());
+        $error = json_decode((string) $response->getBody(), true)['errors'][0];
+        $this->assertSame('409', $error['status']);
+        $this->assertSame('RESOURCE_TYPE_CONFLICT', $error['code']);
+        $this->assertSame('Expected article', $error['detail']);
+        $this->assertSame(['pointer' => '/data/type'], $error['source']);
     }
 
     public function testFormatWithJson(): void

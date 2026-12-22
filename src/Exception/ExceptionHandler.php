@@ -21,6 +21,7 @@ use Spline\Framework\Security\Exception\InsecureChannelException;
 use Spline\Framework\Security\Exception\RateLimitExceededException;
 use Spline\Framework\Security\TwoFactor\TwoFactorExceptionInterface;
 use Spline\Http\Response;
+use Spline\JsonApi\Exception\JsonApiExceptionInterface;
 use Symfony\Component\Routing\Exception\MethodNotAllowedException;
 use Symfony\Component\Routing\Exception\ResourceNotFoundException;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
@@ -346,7 +347,7 @@ final class ExceptionHandler implements ExceptionHandlerInterface
                 $status,
                 ['Content-Type' => 'application/vnd.api+json'],
                 json_encode([
-                    'jsonapi' => ['version' => '1.0'],
+                    'jsonapi' => ['version' => '1.1'],
                     'errors' => $errors,
                 ], JSON_THROW_ON_ERROR)
             );
@@ -437,6 +438,21 @@ final class ExceptionHandler implements ExceptionHandlerInterface
                 'status' => 400,
                 'title' => 'Bad Request',
                 'detail' => $e->getMessage(),
+            ];
+        });
+
+        // spline/json-api's failures know their own status, code and source.
+        // They extend \InvalidArgumentException, whose entry above would turn
+        // every one of them into a bare 400. The package is optional: without
+        // it nothing is ever an instance of the interface.
+        $this->registerException(JsonApiExceptionInterface::class, static function (JsonApiExceptionInterface $e) {
+            $error = $e->toErrorObject();
+
+            return [
+                'status' => $e->getStatus(),
+                'title' => $error->jsonSerialize()['title'] ?? 'Error',
+                'detail' => $e->getMessage(),
+                'errors' => [$error],
             ];
         });
 
