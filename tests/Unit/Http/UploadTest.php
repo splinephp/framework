@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spline\Framework\Tests\Unit\Http;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\UploadedFileInterface;
 use Spline\Framework\Http\Upload;
@@ -368,10 +369,11 @@ class UploadTest extends TestCase
         }
     }
 
-    public function testSaveToRejectsInlineScriptableMarkup(): void
+    #[DataProvider('scriptableFilenames')]
+    public function testSaveToRejectsInlineScriptableFiles(string $filename): void
     {
         $tmpDir = sys_get_temp_dir().'/upload_test_'.uniqid();
-        $handler = Upload::from($this->createUploadedFile('<script>', 'page.html'));
+        $handler = Upload::from($this->createUploadedFile('<script>', $filename));
 
         $this->expectException(\InvalidArgumentException::class);
 
@@ -381,6 +383,16 @@ class UploadTest extends TestCase
             if (is_dir($tmpDir)) {
                 rmdir($tmpDir);
             }
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function scriptableFilenames(): iterable
+    {
+        foreach (['html', 'svg', 'svgz', 'xml', 'js', 'mjs'] as $extension) {
+            yield $extension => ['page.'.$extension];
         }
     }
 

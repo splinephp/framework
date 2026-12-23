@@ -49,7 +49,10 @@ class Upload
         'htaccess', 'htpasswd', 'ini', 'exe', 'com', 'bat', 'cmd', 'dll', 'so',
         // Served inline, these run script in the visitor's browser under the
         // application's origin — the same stored-XSS reason svg is listed.
-        'svg', 'html', 'htm', 'xhtml', 'xht',
+        'svg', 'svgz', 'html', 'htm', 'xhtml', 'xht', 'xml',
+        // Not run when opened directly, but a script the application's own
+        // origin serves is one a `script-src 'self'` policy trusts.
+        'js', 'mjs',
     ];
 
     /**

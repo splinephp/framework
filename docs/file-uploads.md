@@ -88,7 +88,7 @@ time that user uploads.
 
 By default it also refuses server-executable, config and inline-scriptable
 extensions (`php`, `phtml`, `phar`, `sh`, `htaccess`, `ini`, `exe`, `svg`,
-`html`, …) even when no validator was chained, so a forgotten `isImage()`
+`html`, `xml`, `js`, …) even when no validator was chained, so a forgotten `isImage()`
 cannot drop a `.php` file into a served directory. Every dotted segment of the
 name is checked, so `shell.php.jpg` is refused too: Apache's `mod_mime` maps
 each extension independently and would serve that file as PHP.
