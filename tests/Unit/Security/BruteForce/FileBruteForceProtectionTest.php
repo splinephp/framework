@@ -47,24 +47,23 @@ final class FileBruteForceProtectionTest extends TestCase
     {
         $bf = $this->protection();
         $bf->recordFailure('stale@example.com', '10.0.0.1');
-        $bf->recordFailure('fresh@example.com', '10.0.0.2');
+        $stale = glob($this->storageDir.'/*.json') ?: [];
+        $this->assertCount(2, $stale, 'two counters per failure');
 
-        $files = glob($this->storageDir.'/*.json') ?: [];
-        $this->assertCount(4, $files, 'two counters per failure');
+        $bf->recordFailure('fresh@example.com', '10.0.0.2');
 
         // Age the stale account's two files past max(window, lockout) = 300s.
-        // The hashed names are opaque, so age every file, then let a new
-        // failure re-touch the fresh account's pair.
-        foreach ($files as $file) {
+        // Last, because recordFailure() itself prunes once in a hundred calls
+        // and would sometimes remove them before prune() is counted.
+        foreach ($stale as $file) {
             touch($file, time() - 301);
         }
-        $bf->recordFailure('fresh@example.com', '10.0.0.2');
 
         $removed = $bf->prune();
 
         $this->assertSame(2, $removed);
         $this->assertCount(2, glob($this->storageDir.'/*.json') ?: []);
-        $this->assertSame(2, $bf->getFailureCount('fresh@example.com', '10.0.0.2'));
+        $this->assertSame(1, $bf->getFailureCount('fresh@example.com', '10.0.0.2'));
         $this->assertSame(0, $bf->getFailureCount('stale@example.com', '10.0.0.1'));
     }
 
