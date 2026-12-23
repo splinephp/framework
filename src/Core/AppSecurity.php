@@ -755,16 +755,19 @@ trait AppSecurity
         $path = $this->securityPath($request);
         $method = $request->getMethod();
 
+        // HEAD is answered wherever GET is.
+        $isRead = 'GET' === $method || 'HEAD' === $method;
+
         // Allow entry point (login page)
         if (isset($config['entry_point'])
-            && 'GET' === $method
+            && $isRead
             && $path === $config['entry_point']) {
             return true;
         }
 
-        // Allow 2FA page (GET and POST) when there's a pending 2FA token
+        // Allow 2FA page (GET, HEAD and POST) when there's a pending 2FA token
         $twoFactorPath = $config['two_factor_path'] ?? '/2fa';
-        if (('GET' === $method || 'POST' === $method)
+        if (($isRead || 'POST' === $method)
             && $path === $twoFactorPath
             && $this->session()->has('_2fa_token')) {
             return true;

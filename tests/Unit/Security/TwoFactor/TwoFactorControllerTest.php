@@ -465,6 +465,17 @@ class TwoFactorControllerTest extends AppTestCase
         $this->assertFalse($this->app()->session()->has('_2fa_token'));
     }
 
+    public function testHeadOnTheTwoFactorPageIsServedLikeGet(): void
+    {
+        $user = $this->loadUserFromFixture();
+        $secret = $this->app()->totpService()->generateSecret($user);
+        $this->app()->totpService()->enableTwoFactor($secret, $this->generateValidCode($secret->getSecret()));
+        $this->seedTwoFactorToken($user);
+
+        $this->request('HEAD', '/2fa')->assertStatus(200);
+        $this->assertTrue($this->app()->session()->has('_2fa_token'));
+    }
+
     public function testCancelTwoFactorViaGetIsNotAnEntryPointPage(): void
     {
         // Cancelling wipes the pending 2FA token — a state change — so a

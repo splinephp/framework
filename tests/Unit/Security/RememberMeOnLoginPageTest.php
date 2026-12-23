@@ -70,6 +70,11 @@ class RememberMeOnLoginPageTest extends AppTestCase
         $this->assertNull($this->app()->tokenStorage()->getToken());
     }
 
+    public function testHeadOnTheLoginPageIsServedLikeGet(): void
+    {
+        $this->request('HEAD', '/login')->assertStatus(200);
+    }
+
     public function testLoginPageIsServedWhenTheCookieNoLongerValidates(): void
     {
         $response = $this->get('/login', headers: [
