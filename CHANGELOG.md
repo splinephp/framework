@@ -26,7 +26,26 @@ behaviour may change in any minor release.
   result, or use `Func::pipe()`, which still runs in reading order.
   `compose()` now returns a `\Closure`.
 
+- **BREAKING: persistent remember-me tokens carry a password fingerprint.**
+  Custom `RememberMeTokenProviderInterface` implementations must store and
+  return `PersistentToken::$passwordFingerprint`; a database-backed one needs
+  a column for it. Tokens stored before this release have none and are refused,
+  so those users sign in once more.
+
+- **`Upload::saveTo()` also refuses `.svgz`, `.xml`, `.js` and `.mjs`**, anywhere
+  in the name. Pass `allowUnsafeExtension: true` to store them.
+
 ### Fixed
+
+- **Security: a password change now invalidates persistent remember-me
+  cookies.** Only the default, signed cookies were invalidated before.
+
+- **Wrongly typed input for `#[MapRequestPayload]` and `#[MapQueryString]`** is
+  a 422, or an error in the `ValidationResult`. It used to be
+  a 500.
+
+- **`HEAD` on the login and two-factor pages** is answered like `GET`. The
+  login page used to redirect to itself.
 
 - **JSON:API error documents name version 1.1**, which is what they follow.
 
