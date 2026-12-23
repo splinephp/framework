@@ -265,6 +265,15 @@ class RememberMeAuthenticator extends AbstractAuthenticator implements AmbientCr
             throw new AuthenticationException('User not found for remember me cookie.', 0, $e);
         }
 
+        // The token was issued under a password the user has since changed (or
+        // carries no fingerprint at all). Only this series is dropped: tokens
+        // issued after the change are still good, and older ones fail here too.
+        if (!hash_equals($this->userStateFingerprint($user), $token->passwordFingerprint)) {
+            $tokenProvider->deleteTokenBySeries($series);
+
+            throw new AuthenticationException('Remember me token predates a password change.');
+        }
+
         // Only the request holding the current value rotates. One presenting
         // the previous value is a straggler from a rotation that already
         // happened: the winner's response carries the new cookie, so this one
@@ -299,6 +308,7 @@ class RememberMeAuthenticator extends AbstractAuthenticator implements AmbientCr
                 lastUsed: $now,
                 previousTokenValue: $token->tokenValue,
                 previousValueExpiresAt: $now + self::PARALLEL_REQUEST_GRACE_SECONDS,
+                passwordFingerprint: $token->passwordFingerprint,
             ),
             $token->tokenValue,
         );
@@ -343,6 +353,7 @@ class RememberMeAuthenticator extends AbstractAuthenticator implements AmbientCr
                 series: $series,
                 tokenValue: $this->hashValue($value),
                 lastUsed: time(),
+                passwordFingerprint: $this->userStateFingerprint($user),
             ));
 
             return $this->encodeCookie($series, $value);
@@ -483,9 +494,9 @@ class RememberMeAuthenticator extends AbstractAuthenticator implements AmbientCr
 
     /**
      * Derive a per-user fingerprint that changes when the user's password is
-     * rotated. Mixing this into the cookie HMAC invalidates outstanding
-     * remember-me cookies after a password change without needing a separate
-     * revocation table.
+     * rotated. Mixed into the cookie HMAC in signature mode and stored with the
+     * token in persistent mode, it invalidates outstanding remember-me cookies
+     * after a password change.
      *
      * For users without password authentication, returns an empty string.
      */

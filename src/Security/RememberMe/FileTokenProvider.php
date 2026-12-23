@@ -131,6 +131,7 @@ final class FileTokenProvider implements RememberMeTokenProviderInterface
             'lastUsed' => $token->lastUsed,
             'previousTokenValue' => $token->previousTokenValue,
             'previousValueExpiresAt' => $token->previousValueExpiresAt,
+            'passwordFingerprint' => $token->passwordFingerprint,
         ], JSON_THROW_ON_ERROR);
     }
 
@@ -142,6 +143,7 @@ final class FileTokenProvider implements RememberMeTokenProviderInterface
         }
 
         $previous = $data['previousTokenValue'] ?? null;
+        $fingerprint = $data['passwordFingerprint'] ?? null;
 
         return new PersistentToken(
             userIdentifier: (string) $data['userIdentifier'],
@@ -151,6 +153,7 @@ final class FileTokenProvider implements RememberMeTokenProviderInterface
             // A token that has never rotated has no previous value.
             previousTokenValue: is_string($previous) ? $previous : null,
             previousValueExpiresAt: (int) ($data['previousValueExpiresAt'] ?? 0),
+            passwordFingerprint: is_string($fingerprint) ? $fingerprint : '',
         );
     }
 

@@ -144,6 +144,7 @@ class PersistentRememberMeTest extends TestCase
             lastUsed: time(),
             previousTokenValue: null === $previous ? null : hash('sha256', $previous),
             previousValueExpiresAt: $previousExpiresAt,
+            passwordFingerprint: hash('sha256', 'hash'),
         ));
     }
 
@@ -257,6 +258,79 @@ class PersistentRememberMeTest extends TestCase
         );
     }
 
+    private function changePassword(string $newHash): void
+    {
+        $this->userProvider->addUser(new InMemoryUser('test@example.com', $newHash, ['ROLE_USER']));
+    }
+
+    public function testAPasswordChangeInvalidatesOutstandingTokens(): void
+    {
+        $auth = $this->authenticator();
+        $cookie = $auth->generateRememberMeCookie($this->userProvider->loadUserByIdentifier('test@example.com'));
+        [$series] = explode(':', (string) base64_decode($cookie, true), 2);
+
+        $this->changePassword('new-hash');
+        $fresh = $auth->generateRememberMeCookie($this->userProvider->loadUserByIdentifier('test@example.com'));
+
+        try {
+            $auth->authenticate($this->requestWithCookie($cookie));
+            $this->fail('Expected the old cookie to be refused');
+        } catch (CookieTheftException) {
+            $this->fail('A password change must not be misread as theft');
+        } catch (AuthenticationException) {
+            $this->assertNull($this->tokens->loadTokenBySeries($series), 'the dead series is deleted');
+        }
+
+        $this->assertNull($auth->consumePendingCookieHeader());
+
+        // A cookie issued under the new password is unaffected.
+        $user = $auth->authenticate($this->requestWithCookie($fresh));
+        $this->assertSame('test@example.com', $user->getUserIdentifier());
+    }
+
+    public function testAPasswordChangeInvalidatesATokenThatHasRotated(): void
+    {
+        $auth = $this->authenticator();
+        $cookie = $auth->generateRememberMeCookie($this->userProvider->loadUserByIdentifier('test@example.com'));
+        $auth->authenticate($this->requestWithCookie($cookie));
+        preg_match('/REMEMBERME=([^;]+)/', (string) $auth->consumePendingCookieHeader(), $m);
+
+        $this->changePassword('new-hash');
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('password change');
+        $auth->authenticate($this->requestWithCookie($m[1] ?? self::fail('rotated cookie value missing')));
+    }
+
+    /**
+     * The parallel-request grace window must not let the old password through.
+     */
+    public function testAPasswordChangeInvalidatesTheGraceValueToo(): void
+    {
+        $auth = $this->authenticator();
+        $this->seed('series1', 'rotated-value', 'in-flight-value', time() + 60);
+        $this->changePassword('new-hash');
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('password change');
+        $auth->authenticate($this->requestWithCookie(base64_encode('series1:in-flight-value')));
+    }
+
+    public function testATokenStoredWithoutAFingerprintIsRefused(): void
+    {
+        $auth = $this->authenticator();
+        $this->tokens->createNewToken(new PersistentToken(
+            userIdentifier: 'test@example.com',
+            series: 'series1',
+            tokenValue: hash('sha256', 'value'),
+            lastUsed: time(),
+        ));
+
+        $this->expectException(AuthenticationException::class);
+        $this->expectExceptionMessage('password change');
+        $auth->authenticate($this->requestWithCookie(base64_encode('series1:value')));
+    }
+
     public function testUnknownSeriesIsRejected(): void
     {
         $auth = $this->authenticator();
@@ -299,11 +373,12 @@ class PersistentRememberMeTest extends TestCase
         $dir = sys_get_temp_dir().'/spline-rememberme-'.bin2hex(random_bytes(6));
         $provider = new FileTokenProvider($dir);
 
-        $provider->createNewToken(new PersistentToken(userIdentifier: 'a@example.com', series: 's1', tokenValue: 'hash1', lastUsed: 1000));
+        $provider->createNewToken(new PersistentToken(userIdentifier: 'a@example.com', series: 's1', tokenValue: 'hash1', lastUsed: 1000, passwordFingerprint: 'print1'));
         $loaded = $provider->loadTokenBySeries('s1');
         $this->assertNotNull($loaded);
         $this->assertSame('a@example.com', $loaded->userIdentifier);
         $this->assertSame('hash1', $loaded->tokenValue);
+        $this->assertSame('print1', $loaded->passwordFingerprint);
 
         $rotate = static fn (string $to, string $from) => new PersistentToken(
             userIdentifier: 'a@example.com',
@@ -312,6 +387,7 @@ class PersistentRememberMeTest extends TestCase
             lastUsed: 2000,
             previousTokenValue: $from,
             previousValueExpiresAt: 2060,
+            passwordFingerprint: 'print1',
         );
 
         $this->assertTrue($provider->updateExistingToken($rotate('hash2', 'hash1'), 'hash1'));
@@ -319,6 +395,7 @@ class PersistentRememberMeTest extends TestCase
         $this->assertNotNull($rotated);
         $this->assertSame('hash2', $rotated->tokenValue);
         $this->assertSame('hash1', $rotated->previousTokenValue);
+        $this->assertSame('print1', $rotated->passwordFingerprint);
 
         // Compare-and-swap: a rotation from a value that is no longer stored is
         // a request that lost the race, and must not overwrite the winner.

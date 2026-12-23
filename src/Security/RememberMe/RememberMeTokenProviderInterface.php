@@ -12,6 +12,10 @@ namespace Spline\Framework\Security\RememberMe;
  * RememberMeAuthenticator's `$tokenProvider` constructor argument to opt in;
  * without one the authenticator stays in stateless-signature mode.
  *
+ * Implementations MUST store and return every PersistentToken field, including
+ * $passwordFingerprint: a token that comes back without it is refused for any
+ * user who has a password.
+ *
  * @author    Maarten Thiebou
  * @copyright SplinePhp
  * @license   https://opensource.org/licenses/MIT

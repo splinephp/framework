@@ -337,6 +337,10 @@ With a provider configured, each cookie carries a **series** id and a one-time
   stolen-and-replayed cookie: all tokens in the series are deleted (logging the
   device out everywhere) and `CookieTheftException` is raised.
 
+- The token stores a fingerprint of the user's password hash. Once the password
+  **changes**, every token issued before it is refused and deleted on its next
+  use, as in the default mode.
+
 #### Parallel requests
 
 This authenticator runs precisely when there is no session yet, so the requests
@@ -360,7 +364,11 @@ The trade is explicit: a cookie captured and replayed within 60 seconds of a
 legitimate use is accepted once instead of detected. Nothing distinguishes it
 from the straggler at that point. Beyond the window, replay is theft as before.
 
-A custom provider **must** implement the compare-and-swap atomically — a
+A custom provider **must** store and return every `PersistentToken` field. One
+that drops `passwordFingerprint` has its tokens refused for every user with a
+password, so remember-me stops working rather than outliving a password change.
+
+It **must** also implement the compare-and-swap atomically — a
 `UPDATE … WHERE token_value = ?` and its affected-row count, or a held lock. One
 that ignores `$expectedCurrentValue` and always writes reintroduces the race,
 whose failure mode is logging the user out of every device on an ordinary page
@@ -373,7 +381,7 @@ your own store (e.g. a database table). Deleting a user's tokens
 
 ### The login page
 
-The firewall serves `GET {entry_point}` anonymously, but a remember-me cookie
+The firewall serves `GET {entry_point}` (and `HEAD`) anonymously, but a remember-me cookie
 on that request is honoured first — the same order Symfony's firewall uses,
 whose remember-me listener runs on `/login` like on any other path. A
 returning visitor whose session expired therefore reaches the login

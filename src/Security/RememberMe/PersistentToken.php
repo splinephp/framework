@@ -43,6 +43,13 @@ final class PersistentToken
          * 0 when there is no previous value.
          */
         public readonly int $previousValueExpiresAt = 0,
+        /**
+         * Fingerprint of the user's password when the token was issued; a
+         * token whose fingerprint no longer matches is refused. Empty for a
+         * user without a password, and for a record stored without one — which
+         * therefore never signs in a user who has a password.
+         */
+        #[\SensitiveParameter] public readonly string $passwordFingerprint = '',
     ) {
     }
 
