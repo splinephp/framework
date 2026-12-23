@@ -71,7 +71,7 @@
         "phpstan/phpstan-phpunit": "^2.0",
         "phpunit/phpunit": "^10.5 || ^11",
         "psr/http-client": "^1.0",
-        "spline/json-api": "dev-main",
+        "spline/json-api": "^0.1",
         "spomky-labs/otphp": "^11.4.4",
         "symfony/dependency-injection": "^8.0"
     },
