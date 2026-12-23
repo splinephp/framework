@@ -42,6 +42,26 @@ class TestPayloadController
     ): void {
     }
 
+    public function storeTyped(#[MapRequestPayload] TestTypedDto $dto): void
+    {
+    }
+
+    public function storeTypedWithResult(
+        #[MapRequestPayload(throwOnError: false)] TestTypedDto $dto,
+        ValidationResult $result,
+    ): void {
+    }
+
+    public function listTyped(#[MapQueryString] TestTypedDto $dto): void
+    {
+    }
+
+    public function listTypedWithResult(
+        #[MapQueryString(throwOnError: false)] TestTypedDto $dto,
+        ValidationResult $result,
+    ): void {
+    }
+
     public function storeDefault(
         ServerRequestInterface $request,
         #[MapRequestPayload] TestCreateUserDto $dto,

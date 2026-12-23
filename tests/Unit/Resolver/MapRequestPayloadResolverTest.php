@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Spline\Framework\Tests\Unit\Resolver;
 
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Container\ContainerInterface;
 use Psr\Container\NotFoundExceptionInterface;
@@ -180,6 +181,58 @@ class MapRequestPayloadResolverTest extends TestCase
         $this->assertInstanceOf(TestCreateUserDto::class, $result['query']);
         $this->assertInstanceOf(ValidationResult::class, $result['result']);
         $this->assertTrue($result['result']->hasErrors());
+    }
+
+    /**
+     * @return iterable<string, array{string, ServerRequestInterface}>
+     */
+    public static function wronglyTypedInput(): iterable
+    {
+        $input = ['qty' => 'abc', 'label' => 'x'];
+
+        yield 'body' => ['storeTyped', (new ServerRequest('POST', new Uri('/')))->withParsedBody($input)];
+        yield 'query string' => ['listTyped', (new ServerRequest('GET', new Uri('/')))->withQueryParams($input)];
+    }
+
+    #[DataProvider('wronglyTypedInput')]
+    public function testAWrongInputTypeIsAValidationFailure(string $method, ServerRequestInterface $request): void
+    {
+        try {
+            $this->createPipeline($request)->getParameters(new \ReflectionMethod(TestPayloadController::class, $method), [], []);
+            $this->fail('Expected ValidationFailedException');
+        } catch (ValidationFailedException $e) {
+            $this->assertCount(1, $e->getViolations());
+            $this->assertSame('qty', $e->getViolations()->get(0)->getPropertyPath());
+            $this->assertStringContainsString('int', (string) $e->getViolations()->get(0)->getMessage());
+        }
+    }
+
+    #[DataProvider('wronglyTypedInput')]
+    public function testAWrongInputTypeIsReportedInTheValidationResult(string $method, ServerRequestInterface $request): void
+    {
+        $resolved = $this->createPipeline($request)->getParameters(
+            new \ReflectionMethod(TestPayloadController::class, $method.'WithResult'),
+            [],
+            [],
+        );
+
+        $this->assertInstanceOf(TestTypedDto::class, $resolved['dto']);
+        $this->assertInstanceOf(ValidationResult::class, $resolved['result']);
+        $this->assertTrue($resolved['result']->hasErrors());
+    }
+
+    public function testNumericQueryStringValuesStillMapToInt(): void
+    {
+        $request = (new ServerRequest('GET', new Uri('/')))->withQueryParams(['qty' => '3', 'label' => 'x']);
+
+        $resolved = $this->createPipeline($request)->getParameters(
+            new \ReflectionMethod(TestPayloadController::class, 'listTyped'),
+            [],
+            [],
+        );
+
+        $this->assertInstanceOf(TestTypedDto::class, $resolved['dto']);
+        $this->assertSame(3, $resolved['dto']->qty);
     }
 
     public function testValidationResultStaysNullWhenNoAttribute(): void

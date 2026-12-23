@@ -13,6 +13,7 @@ use Symfony\Component\Serializer\Exception\PartialDenormalizationException;
 use Symfony\Component\Serializer\Normalizer\DenormalizerInterface;
 use Symfony\Component\Validator\ConstraintViolation;
 use Symfony\Component\Validator\ConstraintViolationList;
+use Symfony\Component\Validator\ConstraintViolationListInterface;
 use Symfony\Component\Validator\Exception\ValidationFailedException;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
 
@@ -73,16 +74,7 @@ readonly class MapRequestPayloadResolver implements AttributeResolverInterface
         $array = is_array($body) ? $body : [];
         $className = $this->getClassName($parameter);
 
-        $violations = new ConstraintViolationList();
-
-        try {
-            $payload = $this->serializer->denormalize($array, $className, 'array');
-        } catch (PartialDenormalizationException $e) {
-            $violations = $this->handlePartialDenormalization($e);
-            $payload = $e->getData();
-        }
-
-        $violations->addAll($this->validator->validate($payload));
+        [$payload, $violations] = $this->denormalizeAndValidate($array, $className);
 
         if ($violations->count() > 0) {
             if (!$attribute->throwOnError) {
@@ -111,9 +103,7 @@ readonly class MapRequestPayloadResolver implements AttributeResolverInterface
             $queryParams = is_array($nested) ? $nested : [];
         }
 
-        $payload = $this->serializer->denormalize($queryParams, $className, 'array');
-
-        $violations = $this->validator->validate($payload);
+        [$payload, $violations] = $this->denormalizeAndValidate($queryParams, $className);
 
         if ($violations->count() > 0) {
             if (!$attribute->throwOnError) {
@@ -128,6 +118,30 @@ readonly class MapRequestPayloadResolver implements AttributeResolverInterface
         }
 
         return $payload;
+    }
+
+    /**
+     * Input of the wrong type is reported as violations, not thrown.
+     *
+     * The constraints run only on a payload that denormalized cleanly: after a
+     * type error its properties may be uninitialized, and a constraint that
+     * reads one would fail with an \Error.
+     *
+     * @param array<array-key, mixed> $data
+     *
+     * @return array{mixed, ConstraintViolationListInterface}
+     */
+    private function denormalizeAndValidate(array $data, string $className): array
+    {
+        try {
+            $payload = $this->serializer->denormalize($data, $className, 'array', [
+                DenormalizerInterface::COLLECT_DENORMALIZATION_ERRORS => true,
+            ]);
+        } catch (PartialDenormalizationException $e) {
+            return [$e->getData(), $this->handlePartialDenormalization($e)];
+        }
+
+        return [$payload, $this->validator->validate($payload)];
     }
 
     private function resolveFilter(\ReflectionParameter $parameter, MapFilter $attribute): object
@@ -160,7 +174,12 @@ readonly class MapRequestPayloadResolver implements AttributeResolverInterface
     {
         $violations = new ConstraintViolationList();
         $trans = static fn ($m, $p) => strtr($m, $p);
-        foreach ($e->getErrors() as $error) {
+        $errors = $e->getErrors();
+        // A constructor that refuses a value is reported without a path, and
+        // then again under the property's own name. Keep the one that says
+        // which field is wrong.
+        $located = array_filter($errors, static fn ($error) => null !== $error->getPath());
+        foreach ($located ?: $errors as $error) {
             $parameters = [];
             $template = 'This value was of an unexpected type.';
             if ($expectedTypes = $error->getExpectedTypes()) {

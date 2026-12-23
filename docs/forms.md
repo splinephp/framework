@@ -150,6 +150,8 @@ public function create(#[MapRequestPayload] CreatePostDto $dto): ResponseInterfa
 
 Validation failures automatically return a `422` response with error details. You never need to check `$result->hasErrors()` when `throwOnError` is true (the default).
 
+Input of the wrong type, such as `"abc"` for an `int` property, is a validation failure too. The constraints are not run in that case, so the response lists only the type errors.
+
 ### Handling errors without exceptions
 
 Set `throwOnError: false` and receive a `ValidationResult` in a parameter typed with it.
@@ -167,6 +169,8 @@ public function create(
     // ...
 }
 ```
+
+When the result reports a type error, properties of the DTO may be uninitialized: check `hasErrors()` before reading them.
 
 Spline fills a `ValidationResult` parameter automatically, wherever it sits in the signature; with several mapped payloads, the first `ValidationResult` parameter receives the first payload's result, and so on. No extra wiring is needed.
 
